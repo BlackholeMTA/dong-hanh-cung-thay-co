@@ -1059,6 +1059,9 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
       } catch (err) {
         if (err?.name === "AbortError") throw err;
         const msg = String(err?.message || "");
+        if (/vùng|location is not supported|LOCATION_NOT_SUPPORTED/i.test(msg)) {
+          throw err;
+        }
         const isTransient = /429|503|502|giới hạn|tạm bận|network|fetch/i.test(msg);
         if (!isTransient || attempt === maxRetries) {
           throw err;
@@ -1150,12 +1153,13 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
               canvas.width = 0; canvas.height = 0;
               throw pageErr;
             }
-            if (total === 1) {
+            const errMsg = String(pageErr?.message || "");
+            if (total === 1 || /vùng|location is not supported|API Key chưa hợp lệ/i.test(errMsg)) {
               canvas.width = 0; canvas.height = 0;
               throw pageErr;
             }
             failedPages.push(pNum);
-            mdPage = `*[Trang ${pNum} tạm gặp lỗi khi quét AI (${pageErr?.message || "lỗi kết nối"}) — thầy cô có thể chuyển riêng lại trang ${pNum} sau]*`;
+            mdPage = `*[Trang ${pNum} tạm gặp lỗi khi quét AI (${errMsg || "lỗi kết nối"}) — thầy cô có thể chuyển riêng lại trang ${pNum} sau]*`;
           } finally {
             // Release canvas GPU/RAM immediately so 50–200 page PDFs stay lightweight
             canvas.width = 0;

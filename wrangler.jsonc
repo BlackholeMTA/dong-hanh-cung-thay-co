@@ -3,6 +3,9 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "placement": {
+    "region": "gcp:us-central1"
+  },
   "assets": {
     "directory": ".",
     "binding": "ASSETS"

@@ -69,7 +69,9 @@ export default {
       return jsonResp({
         ready: keys.length > 0,
         keyPoolSize: keys.length,
-        engine: GEMINI_MODELS[0]
+        engine: GEMINI_MODELS[0],
+        colo: request.cf?.colo || "unknown",
+        country: request.cf?.country || "unknown"
       });
     }
 
@@ -111,17 +113,22 @@ export default {
         }
       });
 
+      // Optional official Cloudflare AI Gateway base URL (e.g. https://gateway.ai.cloudflare.com/v1/<acc>/<gw>/google-ai-studio)
+      const apiBase = (env.GEMINI_API_BASE && String(env.GEMINI_API_BASE).trim().replace(/\/+$/, "")) || "https://generativelanguage.googleapis.com";
+      const colo = request.cf?.colo || "unknown";
+
       // Random start index to balance traffic evenly across all configured keys,
       // with automatic model fallback + key failover on 404 / 429 / 503 / 500 / 403.
       const startIdx = Math.floor(Math.random() * keys.length);
       let lastStatus = 502;
       let lastErrorMsg = "Không kết nối được Gemini AI";
+      let locationBlocked = false;
 
       for (const modelName of GEMINI_MODELS) {
         let modelUnavailable = false;
         for (let attempt = 0; attempt < keys.length; attempt++) {
           const apiKey = keys[(startIdx + attempt) % keys.length];
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const endpoint = `${apiBase}/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
           try {
             const upstream = await fetch(endpoint, {
@@ -136,11 +143,16 @@ export default {
                 .map((p) => p.text || "")
                 .join("\n")
                 .trim();
-              return jsonResp({ text, model: modelName });
+              return jsonResp({ text, model: modelName, colo });
             }
 
             lastStatus = upstream.status;
             lastErrorMsg = data?.error?.message || `HTTP ${upstream.status}`;
+
+            if (/user location is not supported/i.test(lastErrorMsg)) {
+              locationBlocked = true;
+              break;
+            }
 
             if (upstream.status === 404 || /no longer available|not found/i.test(lastErrorMsg)) {
               modelUnavailable = true;
@@ -159,8 +171,20 @@ export default {
             lastErrorMsg = String(err?.message || err);
           }
         }
+        if (locationBlocked) break;
         // If current model only hit 429 across all keys, try next model too in case it has separate free quota
         if (!modelUnavailable && lastStatus !== 429 && lastStatus !== 503) break;
+      }
+
+      if (locationBlocked) {
+        return jsonResp(
+          {
+            error: `Máy chủ biên (${colo}) tạm thời không thuộc vùng Google AI hỗ trợ. Thầy cô vui lòng tắt VPN (nếu đang bật) và tải lại trang, hoặc nhập Gemini API Key miễn phí của riêng thầy cô ở Bước 2 (chạy trực tiếp từ mạng Việt Nam không bị chặn vùng)!`,
+            code: "LOCATION_NOT_SUPPORTED",
+            colo
+          },
+          400
+        );
       }
 
       return jsonResp(
