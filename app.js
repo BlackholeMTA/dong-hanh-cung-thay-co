@@ -442,6 +442,108 @@ Vẽ biểu đồ đoạn thẳng biểu diễn bảng số liệu trên.
     }
   }
 
+  function mulMat2D(m1, m2) {
+    return [
+      m1[0] * m2[0] + m1[2] * m2[1],
+      m1[1] * m2[0] + m1[3] * m2[1],
+      m1[0] * m2[2] + m1[2] * m2[3],
+      m1[1] * m2[2] + m1[3] * m2[3],
+      m1[0] * m2[4] + m1[2] * m2[5] + m1[4],
+      m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
+    ];
+  }
+
+  async function extractPageGeometryForSnap(page, viewport) {
+    const nativeImageBoxes = [];
+    const textLineBoxes = [];
+
+    // Layer 1: Exact native embedded image bounding boxes from PDF.js operator list CTM
+    try {
+      const OPS = window.pdfjsLib?.OPS;
+      if (OPS && typeof page.getOperatorList === "function") {
+        const opList = await page.getOperatorList();
+        let ctm = [...viewport.transform];
+        const stack = [];
+        for (let i = 0; i < opList.fnArray.length; i++) {
+          const fn = opList.fnArray[i];
+          const args = opList.argsArray[i];
+          if (fn === OPS.save) {
+            stack.push([...ctm]);
+          } else if (fn === OPS.restore) {
+            if (stack.length) ctm = stack.pop();
+          } else if (fn === OPS.transform) {
+            ctm = mulMat2D(ctm, args);
+          } else if (
+            fn === OPS.paintImageXObject ||
+            fn === OPS.paintInlineImageXObject ||
+            fn === OPS.paintImageMaskXObject ||
+            fn === OPS.paintJpegXObject
+          ) {
+            const pts = [
+              [ctm[4], ctm[5]],
+              [ctm[0] + ctm[4], ctm[1] + ctm[5]],
+              [ctm[2] + ctm[4], ctm[3] + ctm[5]],
+              [ctm[0] + ctm[2] + ctm[4], ctm[1] + ctm[3] + ctm[5]]
+            ];
+            const xs = pts.map((p) => p[0]);
+            const ys = pts.map((p) => p[1]);
+            const x0 = Math.max(0, Math.min(...xs));
+            const y0 = Math.max(0, Math.min(...ys));
+            const x1 = Math.min(viewport.width, Math.max(...xs));
+            const y1 = Math.min(viewport.height, Math.max(...ys));
+            const w = x1 - x0;
+            const h = y1 - y0;
+            // Ignore tiny icons (<45px) and full-page backgrounds/scans (>88% both dims)
+            if (w >= 45 && h >= 35 && !(w > viewport.width * 0.88 && h > viewport.height * 0.88)) {
+              nativeImageBoxes.push({ x0, y0, x1, y1, w, h });
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Layer 2: Exact native PDF text-line bounding boxes in canvas pixel coords
+    try {
+      const tc = await page.getTextContent();
+      const rows = [];
+      for (const item of tc.items || []) {
+        const str = (item.str || "").trim();
+        if (!str) continue;
+        const tx = mulMat2D(viewport.transform, item.transform);
+        const fontH = Math.max(10, Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || 16);
+        const x0 = tx[4];
+        const yBot = tx[5];
+        const yTop = yBot - fontH * 1.05;
+        const w = Math.max(4, (item.width || 0) * viewport.scale);
+        let row = rows.find((r) => Math.abs(r.yMid - (yTop + yBot) / 2) <= fontH * 0.55);
+        if (!row) {
+          row = { y0: yTop, y1: yBot + fontH * 0.22, yMid: (yTop + yBot) / 2, x0, x1: x0 + w, parts: [] };
+          rows.push(row);
+        } else {
+          row.y0 = Math.min(row.y0, yTop);
+          row.y1 = Math.max(row.y1, yBot + fontH * 0.22);
+          row.x0 = Math.min(row.x0, x0);
+          row.x1 = Math.max(row.x1, x0 + w);
+        }
+        row.parts.push({ x: x0, str });
+      }
+      for (const r of rows) {
+        r.parts.sort((a, b) => a.x - b.x);
+        const text = r.parts.map((p) => p.str).join(" ").trim();
+        const words = text.split(/\s+/).filter(Boolean);
+        // Flag lines that are exam prose / question headers / MCQ answers (NOT short diagram vertex labels like "A", "60°")
+        const isProse =
+          /^(Câu|Bài|PHẦN|ĐỀ|KIỂM TRA|[A-D]\.)\b/i.test(text) ||
+          (/\b[A-D]\.\s/.test(text) && /\b[B-D]\.\s/.test(text)) ||
+          words.length >= 4 ||
+          text.length >= 22;
+        textLineBoxes.push({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, text, isProse });
+      }
+    } catch (_) {}
+
+    return { nativeImageBoxes, textLineBoxes };
+  }
+
   async function renderPageToImages(pdfDoc, pageNum, capturePng) {
     const page = await pdfDoc.getPage(pageNum);
     const vp = page.getViewport({ scale: 2.0 });
@@ -452,6 +554,8 @@ Vẽ biểu đồ đoạn thẳng biểu diễn bảng số liệu trên.
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+    const pageGeom = await extractPageGeometryForSnap(page, vp);
 
     const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.9);
     const jpegBase64 = jpegDataUrl.split(",")[1];
@@ -472,7 +576,7 @@ Vẽ biểu đồ đoạn thẳng biểu diễn bảng số liệu trên.
     if (typeof page.cleanup === "function") {
       try { page.cleanup(); } catch (_) {}
     }
-    return { jpegBase64, pngObj, canvas };
+    return { jpegBase64, pngObj, canvas, pageGeom };
   }
 
   function updateRangeHint() {
@@ -534,19 +638,20 @@ Vẽ biểu đồ đoạn thẳng biểu diễn bảng số liệu trên.
     if (maxX <= minX || maxY <= minY) {
       minX = 0; minY = 0; maxX = w - 1; maxY = h - 1;
     }
-    const pad = 10;
-    const cx0 = x0 + Math.max(0, minX - pad);
-    const cy0 = y0 + Math.max(0, minY - pad);
-    const cw = Math.min(sourceCanvas.width - cx0, (maxX - minX + 1) + pad * 2);
-    const ch = Math.min(sourceCanvas.height - cy0, (maxY - minY + 1) + pad * 2);
+    // Never read outside the snapped [x0,x1] x [y0,y1] region; add clean pure-white padding on output canvas
+    const trimX = x0 + minX;
+    const trimY = y0 + minY;
+    const trimW = Math.min(x1 - trimX, maxX - minX + 1);
+    const trimH = Math.min(y1 - trimY, maxY - minY + 1);
+    const pad = 6;
 
     const out = document.createElement("canvas");
-    out.width = Math.max(1, cw);
-    out.height = Math.max(1, ch);
+    out.width = Math.max(1, trimW + pad * 2);
+    out.height = Math.max(1, trimH + pad * 2);
     const octx = out.getContext("2d");
     octx.fillStyle = "#ffffff";
     octx.fillRect(0, 0, out.width, out.height);
-    octx.drawImage(sourceCanvas, cx0, cy0, cw, ch, 0, 0, cw, ch);
+    octx.drawImage(sourceCanvas, trimX, trimY, trimW, trimH, pad, pad, trimW, trimH);
 
     const dataUrl = out.toDataURL("image/png");
     const blob = await new Promise((res) => out.toBlob(res, "image/png"));
@@ -555,7 +660,70 @@ Vẽ biểu đồ đoạn thẳng biểu diễn bảng số liệu trên.
     return { bytes, width: out.width, height: out.height, dpi, dataUrl };
   }
 
-  async function autoCropAiFiguresFromCanvas(mdPage, pageCanvas, pageNum) {
+  function snapCropBoxToPdfGeometry(gBox, pageGeom, canvasW, canvasH) {
+    const nativeImages = pageGeom?.nativeImageBoxes || [];
+    const textLines = pageGeom?.textLineBoxes || [];
+    const gW = Math.max(1, gBox.x1 - gBox.x0);
+    const gH = Math.max(1, gBox.y1 - gBox.y0);
+    const gArea = gW * gH;
+
+    // Layer 1: Snap directly to exact native PDF embedded image bounding box(es) if matched
+    const matched = [];
+    for (const nb of nativeImages) {
+      const ox0 = Math.max(gBox.x0, nb.x0);
+      const oy0 = Math.max(gBox.y0, nb.y0);
+      const ox1 = Math.min(gBox.x1, nb.x1);
+      const oy1 = Math.min(gBox.y1, nb.y1);
+      if (ox1 > ox0 && oy1 > oy0) {
+        const ovArea = (ox1 - ox0) * (oy1 - oy0);
+        const nbArea = Math.max(1, nb.w * nb.h);
+        if (ovArea / nbArea >= 0.30 || ovArea / gArea >= 0.35) {
+          matched.push(nb);
+        }
+      }
+    }
+
+    if (matched.length > 0) {
+      const ux0 = Math.max(0, Math.min(...matched.map((b) => b.x0)));
+      const uy0 = Math.max(0, Math.min(...matched.map((b) => b.y0)));
+      const ux1 = Math.min(canvasW, Math.max(...matched.map((b) => b.x1)));
+      const uy1 = Math.min(canvasH, Math.max(...matched.map((b) => b.y1)));
+      return { sx: ux0, sy: uy0, sw: ux1 - ux0, sh: uy1 - uy0, snapped: true };
+    }
+
+    // Layer 2: For vector-drawn figures (no raster XObject), clamp top/bottom cleanly outside exam prose/MCQ lines
+    let x0 = gBox.x0;
+    let y0 = gBox.y0;
+    let x1 = gBox.x1;
+    let y1 = gBox.y1;
+
+    for (const line of textLines) {
+      if (!line.isProse) continue;
+      // Check horizontal overlap with crop box
+      const hOverlap = Math.min(x1, line.x1) - Math.max(x0, line.x0);
+      if (hOverlap <= 10) continue;
+      const lineMidY = (line.y0 + line.y1) / 2;
+      const curH = y1 - y0;
+      if (curH <= 0) break;
+
+      // Top intrusion: push y0 cleanly below the prose/question line
+      if (line.y1 > y0 && lineMidY < y0 + curH * 0.36) {
+        y0 = Math.max(y0, line.y1 + 3);
+      }
+      // Bottom intrusion: push y1 cleanly above the MCQ/answer/next-question line
+      else if (line.y0 < y1 && lineMidY > y1 - curH * 0.36) {
+        y1 = Math.min(y1, line.y0 - 3);
+      }
+    }
+
+    const sw = x1 - x0;
+    const sh = y1 - y0;
+    // Discard bogus text-only boxes that collapsed after removing prose lines
+    if (sw < 42 || sh < 34) return null;
+    return { sx: x0, sy: y0, sw, sh, snapped: false };
+  }
+
+  async function autoCropAiFiguresFromCanvas(mdPage, pageCanvas, pageNum, pageGeom) {
     const re = /!\[([^\]]*)\]\(crop:p\d+:(\d+),(\d+),(\d+),(\d+)\)/g;
     const matches = [...mdPage.matchAll(re)];
     if (!matches.length) return mdPage;
@@ -570,13 +738,27 @@ Vẽ biểu đồ đoạn thẳng biểu diễn bảng số liệu trên.
       const ymax = Math.max(0, Math.min(1000, Number(m[4])));
       const xmax = Math.max(0, Math.min(1000, Number(m[5])));
 
-      if (ymax > ymin + 15 && xmax > xmin + 15) {
-        // Add small 1.2% safety margin before auto-trim so axis labels never clip
-        const sx = ((Math.max(0, xmin - 12)) / 1000) * pageCanvas.width;
-        const sy = ((Math.max(0, ymin - 12)) / 1000) * pageCanvas.height;
-        const sw = ((Math.min(1000, xmax + 12) - Math.max(0, xmin - 12)) / 1000) * pageCanvas.width;
-        const sh = ((Math.min(1000, ymax + 12) - Math.max(0, ymin - 12)) / 1000) * pageCanvas.height;
-        const cropped = await cropCanvasRegionToPng(pageCanvas, sx, sy, sw, sh, 144);
+      if (ymax > ymin + 12 && xmax > xmin + 12) {
+        const gBox = {
+          x0: (xmin / 1000) * pageCanvas.width,
+          y0: (ymin / 1000) * pageCanvas.height,
+          x1: (xmax / 1000) * pageCanvas.width,
+          y1: (ymax / 1000) * pageCanvas.height
+        };
+        const refined = snapCropBoxToPdfGeometry(gBox, pageGeom, pageCanvas.width, pageCanvas.height);
+        if (!refined) {
+          // Bogus text-only box collapsed — remove tag cleanly so no stray text screenshot leaks in
+          result = result.replace(fullTag, "");
+          continue;
+        }
+        const cropped = await cropCanvasRegionToPng(
+          pageCanvas,
+          refined.sx,
+          refined.sy,
+          refined.sw,
+          refined.sh,
+          144
+        );
         if (cropped) {
           const key = `img:ai_p${pageNum}_${figIdx++}`;
           state.inlineImages[key] = cropped;
@@ -661,9 +843,9 @@ QUY TẮC BẮT BUỘC:
 2. Không bao giờ tách tử số và mẫu số xuống 2 dòng; mọi phân số phải viết gọn là $\\frac{tử}{mẫu}$.
 3. Nếu có bảng thống kê/bảng số liệu, trình bày bằng bảng Markdown chuẩn (| Cột 1 | Cột 2 | ...).
 4. Giữ nguyên đánh số câu (ví dụ **Câu 1:**, **Bài 21 (1,5 điểm):**) và các phương án **A.**, **B.**, **C.**, **D.**.
-5. Nếu trang có HÌNH VẼ HÌNH HỌC, BIỂU ĐỒ, hoặc HÌNH MINH HỌA (không phải bảng số liệu chữ), HÃY ĐÁNH DẤU TỌA ĐỘ CẮT HÌNH bằng đúng 1 dòng ngay tại vị trí hình xuất hiện trong câu hỏi theo cú pháp:
+5. Nếu trang có HÌNH VẼ HÌNH HỌC, BIỂU ĐỒ, hoặc HÌNH MINH HỌA (không phải bảng số liệu chữ), đánh dấu đúng 1 dòng ngay tại vị trí hình xuất hiện trong câu hỏi theo cú pháp:
    ![Hình minh họa trang ${pageNum}](crop:p${pageNum}:ymin,xmin,ymax,xmax)
-   trong đó ymin, xmin, ymax, xmax là số nguyên từ 0 đến 1000 (tỷ lệ theo chiều cao/rộng trang, lấy dư rộng một chút để không mất chữ nhãn trên hình vẽ hay biểu đồ).
+   trong đó ymin, xmin, ymax, xmax là số nguyên từ 0 đến 1000 (tỷ lệ chiều cao/rộng trang), khoanh SÁT KHÍT CHỈ ĐÚNG phần hình vẽ/biểu đồ, TUYỆT ĐỐI KHÔNG bao gồm dòng đề bài (Câu X: ...) phía trên hay dòng đáp án (A. B. C. D.) phía dưới, và không tạo thẻ crop cho vùng chỉ có chữ.
 ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) và chân trang (Footer) chứa tên trung tâm/số điện thoại/bản quyền lặp lại trên mép trên và mép dưới trang." : "6. Giữ đầy đủ mọi dòng văn bản trên trang."}
 7. CHỈ trả về đúng nội dung Markdown + LaTeX đã chuyển, KHÔNG thêm lời mở đầu, KHÔNG bọc trong khung \`\`\`markdown.`;
   }
@@ -947,7 +1129,7 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
           }
           setProgress((idx / total) * 100, `Đang quét AI công thức Toán — Trang ${pNum}/${endPage} (${idx + 1}/${total}${etaStr})...`);
 
-          const { jpegBase64, pngObj, canvas } = await renderPageToImages(state.pdfDoc, pNum, appendImages);
+          const { jpegBase64, pngObj, canvas, pageGeom } = await renderPageToImages(state.pdfDoc, pNum, appendImages);
           if (pngObj) state.capturedPageImages.push(pngObj);
 
           let mdPage = "";
@@ -962,7 +1144,7 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
               userKey,
               state.abortController.signal
             );
-            mdPage = await autoCropAiFiguresFromCanvas(rawMdPage, canvas, pNum);
+            mdPage = await autoCropAiFiguresFromCanvas(rawMdPage, canvas, pNum, pageGeom);
           } catch (pageErr) {
             if (pageErr?.name === "AbortError") {
               canvas.width = 0; canvas.height = 0;

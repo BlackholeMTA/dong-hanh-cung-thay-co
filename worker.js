@@ -47,9 +47,9 @@ QUY TẮC BẮT BUỘC:
 2. Không bao giờ tách tử số và mẫu số xuống 2 dòng; mọi phân số phải viết gọn là $\\frac{tử}{mẫu}$.
 3. Nếu có bảng thống kê/bảng số liệu, trình bày bằng bảng Markdown chuẩn (| Cột 1 | Cột 2 | ...).
 4. Giữ nguyên đánh số câu (ví dụ **Câu 1:**, **Bài 21 (1,5 điểm):**) và các phương án **A.**, **B.**, **C.**, **D.**.
-5. Nếu trang có HÌNH VẼ HÌNH HỌC, BIỂU ĐỒ, hoặc HÌNH MINH HỌA (không phải bảng số liệu chữ), HÃY ĐÁNH DẤU TỌA ĐỘ CẮT HÌNH bằng đúng 1 dòng ngay tại vị trí hình xuất hiện trong câu hỏi theo cú pháp:
+5. Nếu trang có HÌNH VẼ HÌNH HỌC, BIỂU ĐỒ, hoặc HÌNH MINH HỌA (không phải bảng số liệu chữ), đánh dấu đúng 1 dòng ngay tại vị trí hình xuất hiện trong câu hỏi theo cú pháp:
    ![Hình minh họa trang ${pageNum}](crop:p${pageNum}:ymin,xmin,ymax,xmax)
-   trong đó ymin, xmin, ymax, xmax là số nguyên từ 0 đến 1000 (tỷ lệ theo chiều cao/rộng trang, lấy dư rộng một chút để không mất chữ nhãn trên hình vẽ hay biểu đồ).
+   trong đó ymin, xmin, ymax, xmax là số nguyên từ 0 đến 1000 (tỷ lệ chiều cao/rộng trang), khoanh SÁT KHÍT CHỈ ĐÚNG phần hình vẽ/biểu đồ, TUYỆT ĐỐI KHÔNG bao gồm dòng đề bài (Câu X: ...) phía trên hay dòng đáp án (A. B. C. D.) phía dưới, và không tạo thẻ crop cho vùng chỉ có chữ.
 ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) và chân trang (Footer) chứa tên trung tâm/số điện thoại/bản quyền lặp lại trên mép trên và mép dưới trang." : "6. Giữ đầy đủ mọi dòng văn bản trên trang."}
 7. CHỈ trả về đúng nội dung Markdown + LaTeX đã chuyển, KHÔNG thêm lời mở đầu, KHÔNG bọc trong khung \`\`\`markdown.`;
 }
