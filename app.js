@@ -1169,8 +1169,15 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
         const data = await resp.json();
         if (data && data.ready) {
           state.serverAiReady = true;
+          const poolNote = data.keyPoolSize > 1 ? ` (${data.keyPoolSize} kênh dự phòng tự động)` : "";
+          $("serverAiReadyBanner").innerHTML = `<strong>Máy chủ AI miễn phí đang sẵn sàng${poolNote}!</strong> Thầy cô chỉ cần bấm <em>"Bắt Đầu Chuyển Đổi PDF → Công Thức"</em> ở bên dưới — <strong>không cần nhập API Key</strong>.`;
           $("serverAiReadyBanner").classList.remove("hidden");
-          $("keyOptionalTag").textContent = "(Không bắt buộc — máy chủ AI miễn phí đã sẵn sàng)";
+          $("keyOptionalTag").textContent = "(Không bắt buộc — chỉ dùng nếu muốn dùng hạn mức riêng)";
+          const detailsEl = $("personalKeyDetails");
+          if (detailsEl && !$("geminiKeyInput").value.trim()) {
+            detailsEl.removeAttribute("open");
+            $("personalKeySummary").textContent = "Tùy chọn nâng cao: Dùng Gemini API Key cá nhân (không bắt buộc)";
+          }
         }
       }
     } catch (_) {

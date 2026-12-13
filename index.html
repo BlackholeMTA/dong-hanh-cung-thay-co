@@ -207,28 +207,31 @@
             <!-- AI Key Panel -->
             <div id="aiKeyPanel" class="ai-key-panel">
               <div id="serverAiReadyBanner" class="server-ai-banner hidden">
-                <strong>Máy chủ AI miễn phí đang sẵn sàng!</strong> Thầy cô chỉ cần bấm <em>"Bắt đầu chuyển đổi PDF"</em> ở bên dưới — không cần nhập API Key. (Nếu muốn dùng hạn mức riêng không giới hạn, thầy cô vẫn có thể dán Key cá nhân vào ô tùy chọn.)
+                <strong>Máy chủ AI miễn phí đang sẵn sàng!</strong> Thầy cô chỉ cần bấm <em>"Bắt Đầu Chuyển Đổi PDF → Công Thức"</em> ở bên dưới — <strong>không cần nhập API Key</strong>.
               </div>
 
-              <div class="api-key-row">
-                <label for="geminiKeyInput">
-                  <strong>Google Gemini API Key miễn phí</strong>
-                  <span id="keyOptionalTag" class="muted">(Chỉ lưu trên trình duyệt máy thầy cô, không gửi đi đâu khác)</span>
-                </label>
-                <div class="key-input-wrap">
-                  <input type="password" id="geminiKeyInput" placeholder="Dán mã bắt đầu bằng AIza... vào đây" autocomplete="off" />
-                  <button type="button" id="toggleKeyVisBtn" class="btn btn-ghost-sm">Hiện</button>
-                  <button type="button" id="saveKeyBtn" class="btn btn-outline-sm">Lưu Key</button>
+              <details id="personalKeyDetails" class="personal-key-wrap" open>
+                <summary id="personalKeySummary" class="personal-key-summary">Nhập Google Gemini API Key miễn phí của thầy cô</summary>
+                <div class="api-key-row">
+                  <label for="geminiKeyInput">
+                    <strong>Google Gemini API Key miễn phí</strong>
+                    <span id="keyOptionalTag" class="muted">(Chỉ lưu trên trình duyệt máy thầy cô, không gửi đi đâu khác)</span>
+                  </label>
+                  <div class="key-input-wrap">
+                    <input type="password" id="geminiKeyInput" placeholder="Dán mã bắt đầu bằng AIza... vào đây" autocomplete="off" />
+                    <button type="button" id="toggleKeyVisBtn" class="btn btn-ghost-sm">Hiện</button>
+                    <button type="button" id="saveKeyBtn" class="btn btn-outline-sm">Lưu Key</button>
+                  </div>
                 </div>
-              </div>
 
-              <details class="key-guide">
-                <summary>Hướng dẫn lấy Google Gemini API Key miễn phí 100% trong 30 giây (không cần thẻ ngân hàng)</summary>
-                <ol>
-                  <li>Mở trang chính thức của Google tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> và đăng nhập bằng Gmail cá nhân.</li>
-                  <li>Bấm nút màu xanh <strong>"Create API key"</strong> (Tạo khóa API) → chọn dự án mặc định → bấm <strong>Copy</strong> đoạn mã bắt đầu bằng <code>AIza...</code>.</li>
-                  <li>Quay lại đây, dán mã vào ô phía trên và bấm <strong>Lưu Key</strong>. Mức miễn phí của Google đủ cho thầy cô chuyển hàng trăm trang đề mỗi ngày hoàn toàn không mất tiền!</li>
-                </ol>
+                <details class="key-guide">
+                  <summary>Hướng dẫn lấy Google Gemini API Key miễn phí 100% trong 30 giây (không cần thẻ ngân hàng)</summary>
+                  <ol>
+                    <li>Mở trang chính thức của Google tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> và đăng nhập bằng Gmail cá nhân.</li>
+                    <li>Bấm nút màu xanh <strong>"Create API key"</strong> (Tạo khóa API) → chọn dự án mặc định → bấm <strong>Copy</strong> đoạn mã bắt đầu bằng <code>AIza...</code>.</li>
+                    <li>Quay lại đây, dán mã vào ô phía trên và bấm <strong>Lưu Key</strong>. Mức miễn phí của Google đủ cho thầy cô chuyển hàng trăm trang đề mỗi ngày hoàn toàn không mất tiền!</li>
+                  </ol>
+                </details>
               </details>
             </div>
 

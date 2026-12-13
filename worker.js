@@ -1,8 +1,10 @@
 /**
  * Cloudflare Worker cho website "Đồng Hành Cùng Thầy Cô"
  * - Phục vụ toàn bộ file tĩnh qua env.ASSETS (miễn phí 100%).
- * - Tùy chọn: nếu cấu hình Secret `GEMINI_API_KEY` trên Cloudflare Workers Dashboard,
- *   cung cấp thêm endpoint POST /api/ai-ocr để giáo viên chuyển PDF Toán AI 1 chạm không cần tự nhập Key.
+ * - Hỗ trợ NHIỀU Google Gemini API Key miễn phí cùng lúc:
+ *     + Dán nhiều key vào 1 Secret `GEMINI_API_KEY` (ngăn cách bằng dấu phẩy `,` hoặc xuống dòng)
+ *     + HOẶC thêm nhiều Secret riêng: `GEMINI_API_KEY_1`, `GEMINI_API_KEY_2`, ..., `GEMINI_API_KEY_10`
+ *   Hệ thống tự chia tải ngẫu nhiên và tự động nhảy sang key tiếp theo nếu 1 key chạm giới hạn phút (429/503).
  */
 function jsonResp(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -12,6 +14,27 @@ function jsonResp(data, status = 200) {
       "Cache-Control": "no-store"
     }
   });
+}
+
+function collectGeminiKeys(env) {
+  const pool = [];
+  const pushSplit = (raw) => {
+    if (!raw) return;
+    String(raw)
+      .split(/[\s,;]+/)
+      .map((k) => k.trim())
+      .filter((k) => k.length >= 20)
+      .forEach((k) => {
+        if (!pool.includes(k)) pool.push(k);
+      });
+  };
+
+  pushSplit(env.GEMINI_API_KEY);
+  pushSplit(env.GEMINI_API_KEYS);
+  for (let i = 1; i <= 10; i++) {
+    pushSplit(env[`GEMINI_API_KEY_${i}`]);
+  }
+  return pool;
 }
 
 function buildMathOcrPrompt(stripHeaderFooter, pageNum) {
@@ -36,15 +59,17 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/ai-ocr/status" && request.method === "GET") {
+      const keys = collectGeminiKeys(env);
       return jsonResp({
-        ready: Boolean(env.GEMINI_API_KEY && String(env.GEMINI_API_KEY).trim()),
+        ready: keys.length > 0,
+        keyPoolSize: keys.length,
         engine: "gemini-2.5-flash"
       });
     }
 
     if (url.pathname === "/api/ai-ocr" && request.method === "POST") {
-      const apiKey = env.GEMINI_API_KEY && String(env.GEMINI_API_KEY).trim();
-      if (!apiKey) {
+      const keys = collectGeminiKeys(env);
+      if (!keys.length) {
         return jsonResp(
           { error: "Máy chủ chưa bật GEMINI_API_KEY. Thầy cô hãy nhập Google Gemini API Key miễn phí của riêng mình hoặc chọn Chế độ Nhanh Offline." },
           503
@@ -67,36 +92,70 @@ export default {
         return jsonResp({ error: "Ảnh trang PDF trống hoặc vượt quá kích thước an toàn (tối đa ~3,5 MB/trang)." }, 413);
       }
 
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const upstream = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: buildMathOcrPrompt(stripHeaderFooter, pageNum) },
-              { inline_data: { mime_type: mimeType, data: imageBase64 } }
-            ]
-          }],
-          generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 4096
-          }
-        })
+      const payloadStr = JSON.stringify({
+        contents: [{
+          parts: [
+            { text: buildMathOcrPrompt(stripHeaderFooter, pageNum) },
+            { inline_data: { mime_type: mimeType, data: imageBase64 } }
+          ]
+        }],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 4096
+        }
       });
 
-      const data = await upstream.json().catch(() => ({}));
-      if (!upstream.ok) {
-        const msg = data?.error?.message || `HTTP ${upstream.status}`;
-        return jsonResp({ error: `Gemini AI tạm bận hoặc vượt hạn mức miễn phí (${msg}). Thầy cô có thể đợi 1 phút hoặc dán Key cá nhân miễn phí.` }, upstream.status === 429 ? 429 : 502);
+      // Random start index to balance traffic evenly across all configured keys,
+      // with automatic failover to the next key on 429 / 503 / 500 / 403.
+      const startIdx = Math.floor(Math.random() * keys.length);
+      let lastStatus = 502;
+      let lastErrorMsg = "Không kết nối được Gemini AI";
+
+      for (let attempt = 0; attempt < keys.length; attempt++) {
+        const apiKey = keys[(startIdx + attempt) % keys.length];
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        try {
+          const upstream = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: payloadStr
+          });
+          const data = await upstream.json().catch(() => ({}));
+
+          if (upstream.ok) {
+            const text = (data?.candidates?.[0]?.content?.parts || [])
+              .map((p) => p.text || "")
+              .join("\n")
+              .trim();
+            return jsonResp({ text });
+          }
+
+          lastStatus = upstream.status;
+          lastErrorMsg = data?.error?.message || `HTTP ${upstream.status}`;
+
+          // Retry immediately with the next key in the pool on quota/rate-limit/transient errors
+          const shouldFailover =
+            upstream.status === 429 ||
+            upstream.status === 503 ||
+            upstream.status === 500 ||
+            upstream.status === 403 ||
+            upstream.status === 400;
+          if (!shouldFailover) break;
+        } catch (err) {
+          lastStatus = 502;
+          lastErrorMsg = String(err?.message || err);
+        }
       }
 
-      const text = (data?.candidates?.[0]?.content?.parts || [])
-        .map((p) => p.text || "")
-        .join("\n")
-        .trim();
-
-      return jsonResp({ text });
+      return jsonResp(
+        {
+          error: lastStatus === 429
+            ? `Cả ${keys.length} kênh AI miễn phí đều tạm chạm giới hạn phút do đang đông thầy cô truy cập (${lastErrorMsg}). Thầy cô đợi 30–60 giây rồi bấm lại, hoặc dán Key cá nhân miễn phí nhé.`
+            : `Gemini AI tạm bận (${lastErrorMsg}). Thầy cô thử lại sau ít giây hoặc chọn Chế độ Nhanh Offline.`
+        },
+        lastStatus === 429 ? 429 : 502
+      );
     }
 
     if (env.ASSETS) {
