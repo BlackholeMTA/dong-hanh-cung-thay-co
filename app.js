@@ -229,18 +229,8 @@ Vẽ biểu đồ đoạn thẳng biểu diễn bảng số liệu trên.
     return blocks + inlines;
   }
 
-  function renderPreview() {
-    const md = $("markdownEditor").value || "";
-    const previewEl = $("livePreview");
-    const eqCount = countEquations(md);
-    $("editorStats").textContent = `${eqCount} công thức OMML`;
-
-    if (!md.trim()) {
-      previewEl.innerHTML = `<div class="preview-empty">Chưa có nội dung. Thầy cô hãy tải file PDF ở Bước 1 hoặc bấm <strong>"Nạp Đề Mẫu Toán 7"</strong> để xem công thức hiển thị đẹp như trang Word!</div>`;
-      return;
-    }
-
-    const normalized = md
+  function renderMarkdownChunkToHtml(md) {
+    const normalized = String(md || "")
       .replace(/\r\n/g, "\n")
       .replace(/\\\[([\s\S]*?)\\\]/g, (_, m) => `\n$$\n${m.trim()}\n$$\n`)
       .replace(/\\\(([\s\S]*?)\\\)/g, (_, m) => `$${m.trim()}$`);
@@ -352,8 +342,20 @@ Vẽ biểu đồ đoạn thẳng biểu diễn bảng số liệu trên.
       html += `<p>${renderInlineMarkdownWithMath(lines[i])}</p>`;
       i++;
     }
+    return html;
+  }
 
-    previewEl.innerHTML = html;
+  function renderPreview() {
+    const md = $("markdownEditor").value || "";
+    const previewEl = $("livePreview");
+    const eqCount = countEquations(md);
+    $("editorStats").textContent = `${eqCount} công thức OMML`;
+
+    if (!md.trim()) {
+      previewEl.innerHTML = `<div class="preview-empty">Chưa có nội dung. Thầy cô hãy tải file PDF ở Bước 1 hoặc bấm <strong>"Nạp Đề Mẫu Toán 7"</strong> để xem công thức hiển thị đẹp như trang Word!</div>`;
+      return;
+    }
+    previewEl.innerHTML = renderMarkdownChunkToHtml(md);
   }
 
   /* ==================== PDF Handling ==================== */
@@ -387,13 +389,16 @@ Vẽ biểu đồ đoạn thẳng biểu diễn bảng số liệu trên.
       $("pageStartInput").value = 1;
       $("pageEndInput").min = 1;
       $("pageEndInput").max = pdfDoc.numPages;
-      $("pageEndInput").value = Math.min(3, pdfDoc.numPages);
+      $("pageEndInput").value = pdfDoc.numPages;
+      if ($("rangeAllBtn")) {
+        $("rangeAllBtn").textContent = `Tất cả (${pdfDoc.numPages} trang)`;
+      }
 
       $("pdfMetaPanel").classList.remove("hidden");
       $("convertBtn").disabled = false;
       $("openCropperBtn").disabled = false;
-      $("convertHint").textContent = `Đã sẵn sàng chuyển trang 1 → ${Math.min(3, pdfDoc.numPages)} (tổng ${pdfDoc.numPages} trang).`;
-      showAlert(`Đã mở thành công file "${file.name}" (${pdfDoc.numPages} trang). Chọn khoảng trang rồi bấm "Bắt Đầu Chuyển Đổi PDF".`, "success");
+      updateRangeHint();
+      showAlert(`Đã mở thành công file "${file.name}" (${pdfDoc.numPages} trang). Đã chọn sẵn toàn bộ 1 → ${pdfDoc.numPages} trang — bấm "Bắt Đầu Chuyển Đổi PDF" để chuyển trọn bộ hoặc chọn khoảng trang tùy ý.`, "success");
 
       // Render up to 6 lightweight thumbnails asynchronously
       renderThumbnails(pdfDoc);
@@ -464,7 +469,41 @@ Vẽ biểu đồ đoạn thẳng biểu diễn bảng số liệu trên.
         };
       }
     }
+    if (typeof page.cleanup === "function") {
+      try { page.cleanup(); } catch (_) {}
+    }
     return { jpegBase64, pngObj, canvas };
+  }
+
+  function updateRangeHint() {
+    if (!state.totalPages) return;
+    const s = Math.max(1, Math.min(state.totalPages, Number($("pageStartInput").value) || 1));
+    const e = Math.max(s, Math.min(state.totalPages, Number($("pageEndInput").value) || s));
+    const cnt = e - s + 1;
+    $("convertHint").textContent = `Đã sẵn sàng chuyển ${cnt} trang (từ trang ${s} → ${e} / tổng ${state.totalPages} trang).`;
+  }
+
+  function sleepAbortable(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) return reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+      const timer = setTimeout(() => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve();
+      }, ms);
+      const onAbort = () => {
+        clearTimeout(timer);
+        reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
+  function formatEta(seconds) {
+    const s = Math.max(1, Math.round(seconds));
+    if (s < 60) return `còn ~${s} giây`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return rem ? `còn ~${m} phút ${rem} giây` : `còn ~${m} phút`;
   }
 
   /* ==================== Figure Cropping & Sample Geometry Drawing ==================== */
@@ -829,22 +868,52 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
     return s;
   }
 
-  /* ==================== Master Conversion Runner ==================== */
+  /* ==================== Master Conversion Runner (Supports up to 200 pages smoothly) ==================== */
+  async function callAiOcrWithAutoRetry(jpegBase64, pNum, endPage, idx, total, stripHF, userKey, signal) {
+    const maxRetries = 3;
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        return await callAiOcrForPage(jpegBase64, pNum, stripHF, userKey, signal);
+      } catch (err) {
+        if (err?.name === "AbortError") throw err;
+        const msg = String(err?.message || "");
+        const isTransient = /429|503|502|giới hạn|tạm bận|network|fetch/i.test(msg);
+        if (!isTransient || attempt === maxRetries) {
+          throw err;
+        }
+        const waitSec = attempt * 12;
+        for (let left = waitSec; left > 0; left--) {
+          setProgress(
+            (idx / total) * 100,
+            `Tạm nghỉ ${left}s để né giới hạn miễn phí Google — tự chạy tiếp trang ${pNum}/${endPage} (lần thử ${attempt + 1}/${maxRetries})...`
+          );
+          await sleepAbortable(1000, signal);
+        }
+      }
+    }
+    throw new Error("Quá số lần thử lại");
+  }
+
   async function runConversion() {
     if (!state.pdfDoc || state.isConverting) return;
 
     const startPage = Math.max(1, Math.min(state.totalPages, Number($("pageStartInput").value) || 1));
     let endPage = Math.max(startPage, Math.min(state.totalPages, Number($("pageEndInput").value) || startPage));
-    const maxBatch = 15;
+    const maxBatch = 200;
     if (endPage - startPage + 1 > maxBatch) {
       endPage = startPage + maxBatch - 1;
       $("pageEndInput").value = endPage;
-      showAlert(`Để tránh trình duyệt quá tải, mỗi đợt chuyển tối đa ${maxBatch} trang (đã tự chọn trang ${startPage} → ${endPage}).`, "warn");
+      showAlert(`Mỗi đợt hỗ trợ tối đa ${maxBatch} trang (đã tự chọn trang ${startPage} → ${endPage}).`, "warn");
     }
 
     const mode = document.querySelector('input[name="convertMode"]:checked')?.value || "ai";
     const stripHF = $("optStripHeaderFooter").checked;
-    const appendImages = $("optAppendImages").checked;
+    const total = endPage - startPage + 1;
+    let appendImages = $("optAppendImages").checked;
+    if (appendImages && total > 20) {
+      appendImages = false;
+      showAlert("File trên 20 trang: hệ thống vẫn tự cắt & nhúng đầy đủ hình vẽ/biểu đồ vào đúng câu hỏi, nhưng tạm bỏ phụ lục ảnh cả trang cuối file để file Word nhẹ mượt.", "info");
+    }
     const userKey = $("geminiKeyInput").value.trim();
 
     if (mode === "ai" && !userKey && !state.serverAiReady) {
@@ -859,39 +928,85 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
     $("convertBtn").disabled = true;
     $("cancelConvertBtn").classList.remove("hidden");
     $("postDownloadBanner").classList.add("hidden");
-    showAlert("");
+    if (total <= 20) showAlert("");
 
-    const total = endPage - startPage + 1;
     const pageOutputs = [];
+    const failedPages = [];
+    const startedAt = Date.now();
+    const previewEl = $("livePreview");
+    previewEl.innerHTML = "";
 
     try {
       if (mode === "ai") {
         for (let idx = 0; idx < total; idx++) {
           const pNum = startPage + idx;
-          setProgress((idx / total) * 100, `Đang quét AI công thức Toán — Trang ${pNum}/${endPage}...`);
+          let etaStr = "";
+          if (idx >= 1) {
+            const avgSec = (Date.now() - startedAt) / 1000 / idx;
+            etaStr = ` • ${formatEta(avgSec * (total - idx))}`;
+          }
+          setProgress((idx / total) * 100, `Đang quét AI công thức Toán — Trang ${pNum}/${endPage} (${idx + 1}/${total}${etaStr})...`);
 
           const { jpegBase64, pngObj, canvas } = await renderPageToImages(state.pdfDoc, pNum, appendImages);
           if (pngObj) state.capturedPageImages.push(pngObj);
 
-          const rawMdPage = await callAiOcrForPage(
-            jpegBase64,
-            pNum,
-            stripHF,
-            userKey,
-            state.abortController.signal
-          );
-          const mdPage = await autoCropAiFiguresFromCanvas(rawMdPage, canvas, pNum);
-          pageOutputs.push(mdPage);
+          let mdPage = "";
+          try {
+            const rawMdPage = await callAiOcrWithAutoRetry(
+              jpegBase64,
+              pNum,
+              endPage,
+              idx,
+              total,
+              stripHF,
+              userKey,
+              state.abortController.signal
+            );
+            mdPage = await autoCropAiFiguresFromCanvas(rawMdPage, canvas, pNum);
+          } catch (pageErr) {
+            if (pageErr?.name === "AbortError") {
+              canvas.width = 0; canvas.height = 0;
+              throw pageErr;
+            }
+            if (total === 1) {
+              canvas.width = 0; canvas.height = 0;
+              throw pageErr;
+            }
+            failedPages.push(pNum);
+            mdPage = `*[Trang ${pNum} tạm gặp lỗi khi quét AI (${pageErr?.message || "lỗi kết nối"}) — thầy cô có thể chuyển riêng lại trang ${pNum} sau]*`;
+          } finally {
+            // Release canvas GPU/RAM immediately so 50–200 page PDFs stay lightweight
+            canvas.width = 0;
+            canvas.height = 0;
+          }
 
+          pageOutputs.push(mdPage);
           $("markdownEditor").value = pageOutputs.join("\n\n---\n\n");
-          renderPreview();
-          setProgress(((idx + 1) / total) * 100, `Hoàn thành trang ${pNum}/${endPage}!`);
+
+          // Incremental O(1) live preview append per page (smooth even on 50–200 pages!)
+          if (idx > 0) {
+            const hr = document.createElement("hr");
+            previewEl.appendChild(hr);
+          }
+          const chunkDiv = document.createElement("div");
+          chunkDiv.innerHTML = renderMarkdownChunkToHtml(mdPage);
+          previewEl.appendChild(chunkDiv);
+          $("editorStats").textContent = `${countEquations($("markdownEditor").value)} công thức OMML`;
+
+          setProgress(((idx + 1) / total) * 100, `Hoàn thành trang ${pNum}/${endPage} (${idx + 1}/${total})!`);
         }
 
-        showAlert(
-          `Chuyển đổi thành công ${total} trang bằng AI Toán Học! Thầy cô kiểm tra nhanh bản xem trước bên dưới rồi bấm "Tải File Word (.docx)".`,
-          "success"
-        );
+        if (failedPages.length) {
+          showAlert(
+            `Đã chuyển xong ${total - failedPages.length}/${total} trang! Riêng trang ${failedPages.join(", ")} bị nghẽn tạm thời nên đã đánh dấu sẵn trong bài — thầy cô vẫn tải file Word ngay được nhé.`,
+            "warn"
+          );
+        } else {
+          showAlert(
+            `Chuyển đổi trọn vẹn ${total} trang bằng AI Toán Học (đầy đủ công thức OMML + tự cắt hình vẽ)! Thầy cô bấm "Tải File Word (.docx)" ở bên dưới nhé.`,
+            "success"
+          );
+        }
       } else {
         // Fast Offline mode
         const rawPages = [];
@@ -902,8 +1017,10 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
           rawPages.push(lines);
 
           if (appendImages) {
-            const { pngObj } = await renderPageToImages(state.pdfDoc, pNum, true);
+            const { pngObj, canvas } = await renderPageToImages(state.pdfDoc, pNum, true);
             if (pngObj) state.capturedPageImages.push(pngObj);
+            canvas.width = 0;
+            canvas.height = 0;
           }
         }
 
@@ -922,7 +1039,13 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
       $("livePreview").scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (err) {
       if (err?.name === "AbortError") {
-        showAlert("Đã dừng quá trình chuyển đổi theo yêu cầu của thầy cô.", "warn");
+        const doneCnt = pageOutputs.length;
+        showAlert(
+          doneCnt > 0
+            ? `Đã dừng theo yêu cầu. ${doneCnt} trang vừa chuyển xong đã được giữ nguyên bên dưới — thầy cô có thể bấm tải file Word ngay!`
+            : "Đã dừng quá trình chuyển đổi theo yêu cầu của thầy cô.",
+          "warn"
+        );
       } else {
         showAlert(err?.message || "Đã xảy ra lỗi khi chuyển đổi file PDF.", "error");
       }
@@ -1397,15 +1520,19 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
       showAlert("");
     });
 
-    // Quick page range chips
+    // Quick page range chips & live range inputs
+    $("pageStartInput").addEventListener("input", updateRangeHint);
+    $("pageEndInput").addEventListener("input", updateRangeHint);
+
     document.querySelectorAll(".chip-btn[data-range]").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (!state.totalPages) return;
         const r = btn.dataset.range;
         $("pageStartInput").value = 1;
         if (r === "1-3") $("pageEndInput").value = Math.min(3, state.totalPages);
-        else if (r === "1-5") $("pageEndInput").value = Math.min(5, state.totalPages);
-        else $("pageEndInput").value = Math.min(12, state.totalPages);
+        else if (r === "1-10") $("pageEndInput").value = Math.min(10, state.totalPages);
+        else $("pageEndInput").value = Math.min(200, state.totalPages);
+        updateRangeHint();
       });
     });
 
@@ -1443,8 +1570,12 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
       if (state.abortController) state.abortController.abort();
     });
 
-    // Editor live preview + quick math inserts
-    $("markdownEditor").addEventListener("input", renderPreview);
+    // Editor live preview (debounced for smooth editing on 50+ page exams) + quick math inserts
+    let previewTimer = null;
+    $("markdownEditor").addEventListener("input", () => {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(renderPreview, 220);
+    });
 
     document.querySelectorAll(".tool-chip[data-insert]").forEach((chip) => {
       chip.addEventListener("click", () => {

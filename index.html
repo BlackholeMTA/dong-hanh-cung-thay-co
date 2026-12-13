@@ -112,7 +112,7 @@
                 <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" hidden />
                 <div class="drop-icon" aria-hidden="true">📄</div>
                 <div class="drop-main">Kéo thả file PDF vào đây hoặc <u>bấm để chọn file</u></div>
-                <div class="drop-sub">Hỗ trợ đề Toán, Lý, Hóa nhiều trang • Khuyên chuyển từng đợt 1–10 trang để đạt độ chính xác cao nhất</div>
+                <div class="drop-sub">Hỗ trợ đề Toán, Lý, Hóa dài tới 200 trang • Tự động chuyển trọn bộ đề hoặc chọn từng khoảng trang tùy ý</div>
               </label>
 
               <div class="quick-demo-box">
@@ -144,9 +144,9 @@
                   <input type="number" id="pageEndInput" min="1" value="3" />
                 </div>
                 <div class="quick-range-btns">
-                  <button type="button" class="chip-btn" data-range="1-3">3 trang đầu</button>
-                  <button type="button" class="chip-btn" data-range="1-5">5 trang đầu</button>
-                  <button type="button" class="chip-btn" data-range="all">Tất cả (tối đa 12 trang)</button>
+                  <button type="button" class="chip-btn" data-range="1-3">3 trang đầu (thử nhanh)</button>
+                  <button type="button" class="chip-btn" data-range="1-10">10 trang đầu</button>
+                  <button type="button" id="rangeAllBtn" class="chip-btn" data-range="all">Tất cả các trang</button>
                 </div>
               </div>
 
