@@ -54,6 +54,12 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
 7. CHỈ trả về đúng nội dung Markdown + LaTeX đã chuyển, KHÔNG thêm lời mở đầu, KHÔNG bọc trong khung \`\`\`markdown.`;
 }
 
+const GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-flash-latest",
+  "gemini-3-flash-preview"
+];
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -63,7 +69,7 @@ export default {
       return jsonResp({
         ready: keys.length > 0,
         keyPoolSize: keys.length,
-        engine: "gemini-2.5-flash"
+        engine: GEMINI_MODELS[0]
       });
     }
 
@@ -101,51 +107,60 @@ export default {
         }],
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 4096
+          maxOutputTokens: 8192
         }
       });
 
       // Random start index to balance traffic evenly across all configured keys,
-      // with automatic failover to the next key on 429 / 503 / 500 / 403.
+      // with automatic model fallback + key failover on 404 / 429 / 503 / 500 / 403.
       const startIdx = Math.floor(Math.random() * keys.length);
       let lastStatus = 502;
       let lastErrorMsg = "Không kết nối được Gemini AI";
 
-      for (let attempt = 0; attempt < keys.length; attempt++) {
-        const apiKey = keys[(startIdx + attempt) % keys.length];
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      for (const modelName of GEMINI_MODELS) {
+        let modelUnavailable = false;
+        for (let attempt = 0; attempt < keys.length; attempt++) {
+          const apiKey = keys[(startIdx + attempt) % keys.length];
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-        try {
-          const upstream = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: payloadStr
-          });
-          const data = await upstream.json().catch(() => ({}));
+          try {
+            const upstream = await fetch(endpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: payloadStr
+            });
+            const data = await upstream.json().catch(() => ({}));
 
-          if (upstream.ok) {
-            const text = (data?.candidates?.[0]?.content?.parts || [])
-              .map((p) => p.text || "")
-              .join("\n")
-              .trim();
-            return jsonResp({ text });
+            if (upstream.ok) {
+              const text = (data?.candidates?.[0]?.content?.parts || [])
+                .map((p) => p.text || "")
+                .join("\n")
+                .trim();
+              return jsonResp({ text, model: modelName });
+            }
+
+            lastStatus = upstream.status;
+            lastErrorMsg = data?.error?.message || `HTTP ${upstream.status}`;
+
+            if (upstream.status === 404 || /no longer available|not found/i.test(lastErrorMsg)) {
+              modelUnavailable = true;
+              break; // move immediately to next model in GEMINI_MODELS
+            }
+
+            const shouldFailover =
+              upstream.status === 429 ||
+              upstream.status === 503 ||
+              upstream.status === 500 ||
+              upstream.status === 403 ||
+              upstream.status === 400;
+            if (!shouldFailover) break;
+          } catch (err) {
+            lastStatus = 502;
+            lastErrorMsg = String(err?.message || err);
           }
-
-          lastStatus = upstream.status;
-          lastErrorMsg = data?.error?.message || `HTTP ${upstream.status}`;
-
-          // Retry immediately with the next key in the pool on quota/rate-limit/transient errors
-          const shouldFailover =
-            upstream.status === 429 ||
-            upstream.status === 503 ||
-            upstream.status === 500 ||
-            upstream.status === 403 ||
-            upstream.status === 400;
-          if (!shouldFailover) break;
-        } catch (err) {
-          lastStatus = 502;
-          lastErrorMsg = String(err?.message || err);
         }
+        // If current model only hit 429 across all keys, try next model too in case it has separate free quota
+        if (!modelUnavailable && lastStatus !== 429 && lastStatus !== 503) break;
       }
 
       return jsonResp(

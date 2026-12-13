@@ -656,41 +656,52 @@ ${stripHeaderFooter ? "6. BỎ QUA các dòng tiêu đề đầu trang (Header) 
       throw new Error("Chưa nhập Google Gemini API Key. Thầy cô hãy dán Key miễn phí ở Bước 2 hoặc chuyển sang Chế độ Nhanh Offline.");
     }
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(userApiKey.trim())}`;
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: prompt },
-            { inline_data: { mime_type: "image/jpeg", data: jpegBase64 } }
-          ]
-        }],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 4096
-        }
-      }),
-      signal
-    });
+    const models = ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3-flash-preview"];
+    let lastErr = "Lỗi gọi Gemini Vision";
 
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
+    for (const modelName of models) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(userApiKey.trim())}`;
+      const resp = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: "image/jpeg", data: jpegBase64 } }
+            ]
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 8192
+          }
+        }),
+        signal
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok) {
+        const rawText = (data?.candidates?.[0]?.content?.parts || [])
+          .map((p) => p.text || "")
+          .join("\n");
+        return cleanAiOutput(rawText);
+      }
+
       const msg = data?.error?.message || `HTTP ${resp.status}`;
+      lastErr = msg;
+      if (resp.status === 404 || /no longer available|not found/i.test(msg)) {
+        continue;
+      }
       if (resp.status === 400 || resp.status === 403) {
         throw new Error(`API Key chưa hợp lệ hoặc chưa kích hoạt (${msg}). Vui lòng kiểm tra lại mã AIza...`);
       }
       if (resp.status === 429) {
-        throw new Error(`Key miễn phí tạm chạm giới hạn phút (${msg}). Thầy cô đợi 30 giây rồi bấm chuyển tiếp nhé.`);
+        continue;
       }
       throw new Error(`Lỗi gọi Gemini Vision: ${msg}`);
     }
 
-    const rawText = (data?.candidates?.[0]?.content?.parts || [])
-      .map((p) => p.text || "")
-      .join("\n");
-    return cleanAiOutput(rawText);
+    throw new Error(`Gemini AI tạm chạm giới hạn hoặc không khả dụng (${lastErr}). Thầy cô đợi 30 giây rồi bấm chuyển tiếp nhé.`);
   }
 
   function cleanAiOutput(text) {
