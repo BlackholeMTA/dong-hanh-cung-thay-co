@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đồng Hành Cùng Thầy Cô — Chuyển PDF Toán Sang Word (.docx) Giữ Nguyên Công Thức</title>
+  <meta name="description" content="Kho công cụ giáo dục miễn phí 100% cho giáo viên Việt Nam. Chuyển trực tiếp đề PDF Toán, Lý, Hóa sang file Word (.docx) giữ nguyên công thức Equation (OMML) chỉnh sửa được — không biến thành ảnh." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M4 6.5C4 5.12 5.12 4 6.5 4H19a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 16.5v-10Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+            <path d="M8 9h8M8 12.5h5M8 16h3.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="16.5" cy="14.5" r="2.2" fill="#f59e0b"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <strong id="brandSiteName">Đồng Hành Cùng Thầy Cô</strong>
+          <span>Công cụ giáo dục miễn phí 100%</span>
+        </div>
+      </a>
+
+      <nav class="main-nav" aria-label="Điều hướng chính">
+        <a href="#cong-cu-pdf-word">PDF Toán → Word</a>
+        <a href="#khao-sat-thay-co">Đề xuất công cụ &amp; Khóa học</a>
+        <a href="#ung-ho" class="nav-donate-btn">Ủng hộ dự án</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-pill">
+            <span class="dot"></span>
+            Công cụ số 01 • Miễn phí vĩnh viễn cho giáo viên Việt Nam
+          </div>
+          <h1>Chuyển PDF Toán Sang Word <span>Giữ Nguyên Công Thức Sửa Được</span></h1>
+          <p class="hero-lead">
+            Hết cảnh chuyển đề PDF sang Word bị vỡ phân số, mất dấu căn hay biến hết phép toán thành ảnh mờ phải ngồi gõ lại từng câu. Công thức xuất ra là <strong>Word Equation (OMML) gốc</strong> — mở bằng Microsoft Word nhấp vào là sửa ngay!
+          </p>
+          <div class="hero-actions">
+            <a href="#cong-cu-pdf-word" class="btn btn-primary">
+              Bắt đầu chuyển file PDF
+            </a>
+            <button type="button" id="heroDemoBtn" class="btn btn-secondary">
+              Dùng thử đề mẫu Toán 7 (1 chạm)
+            </button>
+          </div>
+          <ul class="hero-checks">
+            <li>Công thức chuẩn Word Equation (OMML), không dán ảnh</li>
+            <li>Tự lọc bỏ Header/Footer bản quyền lặp lại</li>
+            <li>Chuẩn khổ A4 — Times New Roman 13pt</li>
+            <li>Không quảng cáo, không lưu trữ đề của thầy cô</li>
+          </ul>
+        </div>
+
+        <aside class="hero-compare-card" aria-label="So sánh công cụ thường và Đồng Hành Cùng Thầy Cô">
+          <div class="compare-header">Tại sao thầy cô hay khổ khi đổi PDF Toán?</div>
+          <div class="compare-box compare-bad">
+            <div class="compare-tag bad">Công cụ chuyển đổi thông thường</div>
+            <div class="compare-sample mono">
+              Câu 1: Số hữu tỉ 21<br/>10 và căn 0,16 = 0,4<br/>
+              Tập hợp số vô tỉ: A.  &nbsp; B. I &nbsp; C. <br/>
+              <span class="broken-note">→ Vỡ phân số, mất dấu √, lỗi ký hiệu hoặc biến thành ảnh mờ!</span>
+            </div>
+          </div>
+          <div class="compare-arrow" aria-hidden="true">↓</div>
+          <div class="compare-box compare-good">
+            <div class="compare-tag good">Đồng Hành Cùng Thầy Cô (OMML gốc)</div>
+            <div class="compare-sample serif" id="heroMathShowcase">
+              <strong>Câu 1:</strong> Trong các số $\frac{21}{10}; \sqrt{0,16}; \sqrt{\frac{9}{49}}$ và góc $\widehat{xOz} = 60^\circ$, tập hợp $\mathbb{Q}, \mathbb{R}, \mathbb{Z}$ đều xuất thẳng thành <em>Word Equation</em> chỉnh sửa từng chữ số!
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Tool #1: Math PDF to Editable Word (.docx) -->
+    <section id="cong-cu-pdf-word" class="section tool-section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">CÔNG CỤ 01 • ĐANG HOẠT ĐỘNG</span>
+          <h2>Chuyển Đề PDF Toán / Lý / Hóa → Word (.docx) Chỉnh Sửa Trực Tiếp</h2>
+          <p>Hỗ trợ cả file PDF xuất từ Word/WPS (MathType, Equation) lẫn file PDF chụp/scan đề thi.</p>
+        </div>
+
+        <div class="tool-card">
+          <!-- Step 1: Upload PDF & Select Pages -->
+          <div class="step-block">
+            <div class="step-title">
+              <span class="step-num">1</span>
+              <div>
+                <h3>Chọn file PDF đề thi của thầy cô</h3>
+                <p>File được đọc trực tiếp trên trình duyệt máy thầy cô, đảm bảo riêng tư tuyệt đối.</p>
+              </div>
+            </div>
+
+            <div class="upload-row">
+              <label for="pdfFileInput" id="dropZone" class="drop-zone">
+                <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" hidden />
+                <div class="drop-icon" aria-hidden="true">📄</div>
+                <div class="drop-main">Kéo thả file PDF vào đây hoặc <u>bấm để chọn file</u></div>
+                <div class="drop-sub">Hỗ trợ đề Toán, Lý, Hóa nhiều trang • Khuyên chuyển từng đợt 1–10 trang để đạt độ chính xác cao nhất</div>
+              </label>
+
+              <div class="quick-demo-box">
+                <div class="quick-demo-title">Chưa có sẵn file PDF?</div>
+                <p>Bấm nút dưới để nạp sẵn 1 đề Toán 7 mẫu có đủ phân số, căn bậc hai, số mũ, góc hình học và bảng thống kê rồi tải thử file Word về kiểm tra ngay.</p>
+                <button type="button" id="loadSampleBtn" class="btn btn-amber full-w">
+                  Nạp Đề Mẫu Toán 7 &amp; Thử Tải Word
+                </button>
+              </div>
+            </div>
+
+            <!-- PDF Metadata & Page Range (hidden until PDF loaded) -->
+            <div id="pdfMetaPanel" class="pdf-meta-panel hidden">
+              <div class="pdf-file-bar">
+                <div>
+                  <strong id="pdfFileName">de_toan.pdf</strong>
+                  <span id="pdfPageInfo" class="muted">0 trang</span>
+                </div>
+                <button type="button" id="clearPdfBtn" class="btn-link-danger">Đổi file khác</button>
+              </div>
+
+              <div class="page-controls">
+                <div class="control-group">
+                  <label for="pageStartInput">Từ trang</label>
+                  <input type="number" id="pageStartInput" min="1" value="1" />
+                </div>
+                <div class="control-group">
+                  <label for="pageEndInput">Đến trang</label>
+                  <input type="number" id="pageEndInput" min="1" value="3" />
+                </div>
+                <div class="quick-range-btns">
+                  <button type="button" class="chip-btn" data-range="1-3">3 trang đầu</button>
+                  <button type="button" class="chip-btn" data-range="1-5">5 trang đầu</button>
+                  <button type="button" class="chip-btn" data-range="all">Tất cả (tối đa 12 trang)</button>
+                </div>
+              </div>
+
+              <div id="thumbStrip" class="thumb-strip" aria-label="Xem nhanh các trang đầu PDF"></div>
+            </div>
+
+            <!-- Formatting Options -->
+            <div class="options-grid">
+              <label class="check-item">
+                <input type="checkbox" id="optStripHeaderFooter" checked />
+                <span>Tự động bỏ Header/Footer bản quyền lặp lại đầu &amp; cuối trang</span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="optAppendImages" />
+                <span>Đính kèm ảnh trang gốc cuối file Word (để dễ cắt hình vẽ/biểu đồ)</span>
+              </label>
+              <div class="select-item">
+                <label for="optFontSize">Cỡ chữ file Word:</label>
+                <select id="optFontSize">
+                  <option value="12">12pt — Times New Roman</option>
+                  <option value="13" selected>13pt — Chuẩn đề thi VN</option>
+                  <option value="14">14pt — Chữ lớn dễ đọc</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2: Conversion Mode -->
+          <div class="step-block">
+            <div class="step-title">
+              <span class="step-num">2</span>
+              <div>
+                <h3>Chọn chế độ nhận diện công thức Toán</h3>
+                <p>Đề PDF dùng MathType hoặc đề scan nên chọn chế độ AI Toán Học để giữ chuẩn phân số, căn bậc hai, dấu góc.</p>
+              </div>
+            </div>
+
+            <div class="mode-grid">
+              <label class="mode-card selected" id="modeCardAi">
+                <input type="radio" name="convertMode" value="ai" checked />
+                <div class="mode-head">
+                  <strong>Chế độ AI Toán Học (Khuyên dùng)</strong>
+                  <span class="badge badge-emerald">Chuẩn ~99%</span>
+                </div>
+                <p>Đọc trực tiếp hình ảnh từng trang PDF bằng Gemini Vision để khôi phục chính xác phân số xếp tầng, căn thức, trị tuyệt đối, ký hiệu góc, hệ phương trình và bảng biểu.</p>
+              </label>
+
+              <label class="mode-card" id="modeCardOffline">
+                <input type="radio" name="convertMode" value="offline" />
+                <div class="mode-head">
+                  <strong>Chế độ Nhanh Offline (Không cần Key)</strong>
+                  <span class="badge badge-slate">Tức thì • 0đ</span>
+                </div>
+                <p>Tách văn bản trực tiếp trên máy thầy cô kèm bộ sửa lỗi ký hiệu MathType cơ bản. Phù hợp với đề ít phân số phức tạp; nếu đề bị vỡ phân số, hãy chuyển sang chế độ AI.</p>
+              </label>
+            </div>
+
+            <!-- AI Key Panel -->
+            <div id="aiKeyPanel" class="ai-key-panel">
+              <div id="serverAiReadyBanner" class="server-ai-banner hidden">
+                <strong>Máy chủ AI miễn phí đang sẵn sàng!</strong> Thầy cô chỉ cần bấm <em>"Bắt đầu chuyển đổi PDF"</em> ở bên dưới — không cần nhập API Key. (Nếu muốn dùng hạn mức riêng không giới hạn, thầy cô vẫn có thể dán Key cá nhân vào ô tùy chọn.)
+              </div>
+
+              <div class="api-key-row">
+                <label for="geminiKeyInput">
+                  <strong>Google Gemini API Key miễn phí</strong>
+                  <span id="keyOptionalTag" class="muted">(Chỉ lưu trên trình duyệt máy thầy cô, không gửi đi đâu khác)</span>
+                </label>
+                <div class="key-input-wrap">
+                  <input type="password" id="geminiKeyInput" placeholder="Dán mã bắt đầu bằng AIza... vào đây" autocomplete="off" />
+                  <button type="button" id="toggleKeyVisBtn" class="btn btn-ghost-sm">Hiện</button>
+                  <button type="button" id="saveKeyBtn" class="btn btn-outline-sm">Lưu Key</button>
+                </div>
+              </div>
+
+              <details class="key-guide">
+                <summary>Hướng dẫn lấy Google Gemini API Key miễn phí 100% trong 30 giây (không cần thẻ ngân hàng)</summary>
+                <ol>
+                  <li>Mở trang chính thức của Google tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> và đăng nhập bằng Gmail cá nhân.</li>
+                  <li>Bấm nút màu xanh <strong>"Create API key"</strong> (Tạo khóa API) → chọn dự án mặc định → bấm <strong>Copy</strong> đoạn mã bắt đầu bằng <code>AIza...</code>.</li>
+                  <li>Quay lại đây, dán mã vào ô phía trên và bấm <strong>Lưu Key</strong>. Mức miễn phí của Google đủ cho thầy cô chuyển hàng trăm trang đề mỗi ngày hoàn toàn không mất tiền!</li>
+                </ol>
+              </details>
+            </div>
+
+            <!-- Convert Action & Progress -->
+            <div class="convert-action-bar">
+              <button type="button" id="convertBtn" class="btn btn-primary btn-lg" disabled>
+                Bắt Đầu Chuyển Đổi PDF → Công Thức
+              </button>
+              <button type="button" id="cancelConvertBtn" class="btn btn-danger-outline hidden">
+                Dừng lại
+              </button>
+              <span id="convertHint" class="convert-hint">Hãy chọn file PDF ở Bước 1 hoặc bấm "Nạp Đề Mẫu Toán 7" để xem thử.</span>
+            </div>
+
+            <div id="progressPanel" class="progress-panel hidden" aria-live="polite">
+              <div class="progress-top">
+                <span id="progressText">Đang chuẩn bị...</span>
+                <strong id="progressPct">0%</strong>
+              </div>
+              <div class="progress-track">
+                <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div id="statusAlert" class="status-alert hidden" role="status"></div>
+          </div>
+
+          <!-- Step 3: Live Editor, KaTeX Preview & DOCX Download -->
+          <div class="step-block">
+            <div class="step-title">
+              <span class="step-num">3</span>
+              <div>
+                <h3>Xem trước, chỉnh sửa nhanh &amp; Tải file Word (.docx)</h3>
+                <p>Mọi công thức nằm trong dấu <code>$...$</code> hoặc <code>$$...$$</code> sẽ tự động biên dịch thành <strong>Microsoft Word Equation (OMML)</strong> chỉnh sửa trực tiếp.</p>
+              </div>
+            </div>
+
+            <!-- Quick Math Insert Toolbar -->
+            <div class="math-toolbar" aria-label="Chèn nhanh công thức mẫu">
+              <span class="toolbar-label">Chèn nhanh:</span>
+              <button type="button" class="tool-chip" data-insert="$\frac{a}{b}$">Phân số a/b</button>
+              <button type="button" class="tool-chip" data-insert="$\sqrt{x}$">Căn bậc 2</button>
+              <button type="button" class="tool-chip" data-insert="$x^{2}$">Số mũ</button>
+              <button type="button" class="tool-chip" data-insert="$\widehat{xOy} = 60^\circ$">Góc xOy</button>
+              <button type="button" class="tool-chip" data-insert="$\Delta ABC = \Delta DEF$">Tam giác</button>
+              <button type="button" class="tool-chip" data-insert="$\begin{cases} x + y = 5 \\ 2x - y = 1 \end{cases}$">Hệ PT</button>
+              <button type="button" class="tool-chip" data-insert="| Cột 1 | Cột 2 | Cột 3 |&#10;| --- | --- | --- |&#10;| Giá trị 1 | Giá trị 2 | Giá trị 3 |">Bảng số liệu</button>
+              <button type="button" id="openCropperBtn" class="tool-chip tool-chip-accent" disabled title="Tải file PDF ở Bước 1 để cắt hình vẽ/biểu đồ chèn trực tiếp vào Word">✂️ Cắt hình vẽ từ PDF</button>
+            </div>
+
+            <div class="workspace-split">
+              <div class="pane">
+                <div class="pane-head">
+                  <strong>Nội dung &amp; Công thức (có thể sửa trực tiếp)</strong>
+                  <span id="editorStats" class="pane-badge">0 công thức</span>
+                </div>
+                <textarea id="markdownEditor" class="editor-area" spellcheck="false" placeholder="Nội dung sau khi chuyển từ PDF sẽ hiện ở đây. Thầy cô cũng có thể dán hoặc gõ trực tiếp nội dung kèm công thức LaTeX (ví dụ: $\frac{3}{4} + \sqrt{16} = 4,75$) rồi bấm Tải File Word!"></textarea>
+              </div>
+
+              <div class="pane">
+                <div class="pane-head">
+                  <strong>Xem trước bản in Word (A4 • Times New Roman)</strong>
+                  <span class="pane-badge badge-live">Hiển thị trực quan</span>
+                </div>
+                <div id="livePreview" class="preview-paper">
+                  <div class="preview-empty">
+                    Chưa có nội dung. Thầy cô hãy tải file PDF ở Bước 1 hoặc bấm <strong>"Nạp Đề Mẫu Toán 7"</strong> để xem công thức hiển thị đẹp như trang Word!
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Download CTA -->
+            <div class="download-bar">
+              <div class="download-name-wrap">
+                <label for="outputFileName">Tên file tải về:</label>
+                <div class="filename-input">
+                  <input type="text" id="outputFileName" value="De_Toan_Chinh_Sua_Duoc" />
+                  <span>.docx</span>
+                </div>
+              </div>
+              <div class="download-btns">
+                <button type="button" id="copyTextBtn" class="btn btn-secondary">
+                  Sao chép văn bản
+                </button>
+                <button type="button" id="downloadDocxBtn" class="btn btn-primary btn-lg">
+                  Tải File Word (.docx) — Sửa Được Công Thức
+                </button>
+              </div>
+            </div>
+
+            <!-- Polite post-download thank you banner -->
+            <div id="postDownloadBanner" class="post-download-banner hidden">
+              <div>
+                <strong>Đã tải xong file Word (.docx) chuẩn công thức OMML!</strong>
+                <p>Thầy cô mở bằng Microsoft Word (2013 trở lên) hoặc WPS Office rồi nhấp đúp vào bất kỳ phân số / dấu căn nào để chỉnh sửa trực tiếp. Nếu công cụ hữu ích, thầy cô có thể ủng hộ tùy tâm bên dưới để duy trì trang web miễn phí lâu dài nhé!</p>
+              </div>
+              <a href="#ung-ho" class="btn btn-amber">Xem góc Ủng hộ</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Teacher Poll & Feedback / Course Requests -->
+    <section id="khao-sat-thay-co" class="section feedback-section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">LẮNG NGHE THẦY CÔ</span>
+          <h2>Thầy Cô Cần Công Cụ Hoặc Khóa Học Hướng Dẫn Nào Tiếp Theo?</h2>
+          <p>Dự án được xây dựng từ chính nhu cầu thực tế trên lớp học. Hãy bình chọn hoặc để lại mong muốn — công cụ nào nhiều thầy cô cần nhất, chúng em sẽ ưu tiên làm miễn phí ngay!</p>
+        </div>
+
+        <div class="feedback-grid">
+          <!-- Left: Vote on Upcoming Free Tools -->
+          <div class="card poll-card">
+            <h3>Bình chọn công cụ ưu tiên ra mắt tiếp theo</h3>
+            <p class="card-sub">Bấm vào những công cụ thầy cô thấy thiết thực nhất (có thể chọn nhiều mục):</p>
+            <div id="toolPollList" class="poll-list"></div>
+            <div class="poll-footnote">
+              Bình chọn của thầy cô được ghi nhận ngay và tự động đính kèm khi gửi góp ý bên cạnh.
+            </div>
+          </div>
+
+          <!-- Right: Detailed Feedback & Course Request Form -->
+          <div class="card form-card">
+            <h3>Gửi yêu cầu công cụ / Khóa học / Hướng dẫn</h3>
+            <p class="card-sub">Thầy cô muốn có video hướng dẫn dùng AI soạn giáo án, làm bài giảng, hay cần thêm tính năng gì cứ chia sẻ thật thoải mái nhé.</p>
+
+            <form id="feedbackForm" class="feedback-form">
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="fbName">Họ tên / Danh xưng (tùy chọn)</label>
+                  <input type="text" id="fbName" placeholder="VD: Cô Lan, Thầy Minh..." />
+                </div>
+                <div class="field">
+                  <label for="fbSubject">Cấp học &amp; Môn giảng dạy</label>
+                  <select id="fbSubject">
+                    <option value="THCS - Toán">THCS — Môn Toán</option>
+                    <option value="THPT - Toán">THPT — Môn Toán</option>
+                    <option value="Tiểu học">Tiểu học</option>
+                    <option value="THCS - KHTN / Lý / Hóa">THCS — KHTN / Lý / Hóa</option>
+                    <option value="THPT - Lý / Hóa / Sinh">THPT — Lý / Hóa / Sinh</option>
+                    <option value="Tiếng Anh / Ngữ văn / Xã hội">Tiếng Anh / Ngữ văn / Xã hội</option>
+                    <option value="Môn khác / Quản lý giáo dục">Môn khác / Quản lý giáo dục</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Loại đề xuất</label>
+                <div class="type-pills" id="fbTypePills">
+                  <label class="type-pill active">
+                    <input type="radio" name="fbType" value="Đề xuất công cụ mới" checked />
+                    <span>Đề xuất công cụ mới</span>
+                  </label>
+                  <label class="type-pill">
+                    <input type="radio" name="fbType" value="Khóa học / Video hướng dẫn" />
+                    <span>Khóa học / Hướng dẫn</span>
+                  </label>
+                  <label class="type-pill">
+                    <input type="radio" name="fbType" value="Góp ý cải thiện PDF → Word" />
+                    <span>Cải thiện PDF → Word</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="fbDetail">Nội dung thầy cô mong muốn <span class="req">*</span></label>
+                <textarea id="fbDetail" rows="4" required placeholder="VD: Mình muốn có công cụ trộn 4 mã đề Toán trắc nghiệm không lỗi công thức, hoặc hướng dẫn làm phiếu bài tập nhanh bằng AI..."></textarea>
+              </div>
+
+              <div class="field">
+                <label for="fbContact">Zalo hoặc Email (không bắt buộc — chỉ để báo khi công cụ hoàn thành)</label>
+                <input type="text" id="fbContact" placeholder="VD: 09xx... hoặc email@gmail.com" />
+              </div>
+
+              <button type="submit" id="fbSubmitBtn" class="btn btn-primary full-w">
+                Gửi Ý Kiến Cho Đội Ngũ Phát Triển
+              </button>
+            </form>
+
+            <div id="fbSuccessBox" class="fb-success-box hidden" role="status">
+              <strong id="fbSuccessTitle">Cảm ơn thầy cô đã đóng góp ý kiến!</strong>
+              <p id="fbSuccessMsg"></p>
+              <div class="fb-quick-links">
+                <a id="fbZaloSendLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-sm">Gửi nhanh qua Zalo</a>
+                <a id="fbEmailSendLink" href="#" class="btn btn-outline-sm">Gửi qua Email</a>
+              </div>
+            </div>
+
+            <div id="myFeedbackHistory" class="fb-history hidden">
+              <div class="fb-history-title">Ý kiến bạn vừa gửi:</div>
+              <ul id="myFeedbackList"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Public Voluntary VietQR Donate -->
+    <section id="ung-ho" class="section donate-section">
+      <div class="container">
+        <div class="donate-card">
+          <div class="donate-copy">
+            <span class="section-kicker">ỦNG HỘ TÙY TÂM • MINH BẠCH 100%</span>
+            <h2>Chung Tay Duy Trì Kho Công Cụ Miễn Phí Cho Thầy Cô</h2>
+            <p>
+              Trang web <strong>Đồng Hành Cùng Thầy Cô</strong> cam kết <strong>miễn phí hoàn toàn</strong> các công cụ thiết yếu, không gắn quảng cáo rác và không ép mua gói tháng.
+            </p>
+            <p>
+              Nếu công cụ giúp thầy cô tiết kiệm hàng giờ gõ lại đề mỗi tuần, thầy cô có thể ủng hộ tùy tâm một ly cà phê để đội ngũ có kinh phí duy trì tên miền, nâng cấp máy chủ AI và tiếp tục xây dựng thêm nhiều công cụ miễn phí mới. Mọi sự ủng hộ dù nhỏ nhất đều là động lực vô cùng quý giá!
+            </p>
+
+            <div class="bank-info-box">
+              <div class="bank-row">
+                <span>Ngân hàng:</span>
+                <strong id="donateBankName">Techcombank</strong>
+              </div>
+              <div class="bank-row">
+                <span>Số tài khoản:</span>
+                <div class="copy-stk-wrap">
+                  <strong id="donateAccountNo" class="stk-num">838631101999</strong>
+                  <button type="button" id="copyStkBtn" class="btn btn-outline-sm">Sao chép STK</button>
+                </div>
+              </div>
+              <div class="bank-row">
+                <span>Chủ tài khoản:</span>
+                <strong id="donateAccountName">DO VAN HOANG</strong>
+              </div>
+              <div class="bank-row">
+                <span>Nội dung chuyển khoản:</span>
+                <strong id="donateMemoText">UNG HO THAY CO</strong>
+              </div>
+            </div>
+
+            <div class="donate-amounts" aria-label="Chọn mức ủng hộ nhanh">
+              <span class="amounts-label">Chọn nhanh mức QR:</span>
+              <button type="button" class="amt-chip active" data-amount="0">Tùy tâm</button>
+              <button type="button" class="amt-chip" data-amount="20000">20.000đ</button>
+              <button type="button" class="amt-chip" data-amount="50000">50.000đ</button>
+              <button type="button" class="amt-chip" data-amount="100000">100.000đ</button>
+            </div>
+          </div>
+
+          <div class="donate-qr-col">
+            <div class="qr-frame">
+              <img id="vietQrImage" src="" alt="Mã VietQR Techcombank ủng hộ Đồng Hành Cùng Thầy Cô" loading="lazy" />
+              <div id="qrCaption" class="qr-caption">Quét bằng app Ngân hàng hoặc MoMo / ZaloPay</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Manual PDF Figure Cropper Modal -->
+  <div id="cropModal" class="crop-modal hidden" role="dialog" aria-modal="true" aria-labelledby="cropModalTitle">
+    <div class="crop-dialog">
+      <div class="crop-head">
+        <div>
+          <strong id="cropModalTitle">Cắt hình vẽ hình học / biểu đồ từ trang PDF</strong>
+          <div class="muted">Kéo chuột khoanh vùng hình muốn cắt rồi bấm "Chèn hình vào Word"</div>
+        </div>
+        <button type="button" id="closeCropModalBtn" class="btn btn-ghost-sm">Đóng ✕</button>
+      </div>
+      <div class="crop-toolbar">
+        <label for="cropPageSelect">Chọn trang PDF:</label>
+        <select id="cropPageSelect"></select>
+        <span id="cropSelInfo" class="muted">Chưa khoanh vùng nào</span>
+        <button type="button" id="confirmCropBtn" class="btn btn-primary" disabled>Chèn hình vào vị trí con trỏ</button>
+      </div>
+      <div class="crop-stage-wrap">
+        <div id="cropStage" class="crop-stage">
+          <canvas id="cropPageCanvas"></canvas>
+          <div id="cropSelectionBox" class="crop-selection-box hidden"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong id="footerSiteName">Đồng Hành Cùng Thầy Cô</strong>
+        <p>Xây dựng bằng sự trân trọng dành cho nghề giáo Việt Nam. Mọi góp ý và yêu cầu hỗ trợ kỹ thuật xin liên hệ trực tiếp:</p>
+      </div>
+      <div class="footer-contacts">
+        <a id="footerZaloLink" href="https://zalo.me/0981088307" target="_blank" rel="noopener noreferrer">Zalo: 0981 088 307</a>
+        <a id="footerPhoneLink" href="tel:0843091784">ĐT: 0843 091 784</a>
+        <a id="footerEmailLink" href="mailto:thaiduong31101999@gmail.com">thaiduong31101999@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Libraries: KaTeX + PDF.js (graceful fallback if offline) -->
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" crossorigin="anonymous"></script>
+
+  <!-- Core Zero-Dependency Modules -->
+  <script src="site-config.js"></script>
+  <script src="latex_to_omml.js"></script>
+  <script src="docx_builder.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
